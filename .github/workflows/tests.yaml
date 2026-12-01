@@ -67,7 +67,12 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install ./pysilverline
-          pip install mypy homeassistant
+          # Same HA as the integration job (the version
+          # pytest-homeassistant-custom-component==0.13.333 pins). Unpinned,
+          # this job type-checked against whatever HA was newest — 2026.11
+          # changed the flow-schema and ClimateEntity typings — so it went red
+          # independently of any change here. Move both pins together.
+          pip install mypy homeassistant==2026.5.4
       - name: mypy --strict (pysilverline)
         working-directory: pysilverline
         run: python -m mypy --strict src/pysilverline
