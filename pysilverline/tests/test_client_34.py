@@ -525,6 +525,74 @@ async def test_v34_lazy_reconnect_emits_no_connection_events() -> None:
             await client.disconnect()
 
 
+@pytest.mark.parametrize(
+    "calls",
+    [
+        pytest.param(("poll", "write"), id="poll-then-write"),
+        pytest.param(("write", "poll"), id="write-then-poll"),
+        pytest.param(("poll", "poll"), id="poll-poll"),
+        pytest.param(("poll", "write", "write", "poll"), id="mixed-burst"),
+    ],
+)
+async def test_v34_concurrent_requests_never_fake_invalid_auth(
+    calls: tuple[str, ...],
+) -> None:
+    """Regression for issue #23: overlapping v3.4 requests must all succeed.
+
+    Each v3.4 request opens its own session (the device hangs up after every
+    response), and the handshake runs on one shared codec. Before the fix, a
+    poll and a write issued together both started a handshake; the first to
+    finish switched the codec to its session key, so the other's RESP failed
+    its HMAC check — ``InvalidAuth("HMAC mismatch")`` with the correct key,
+    which the HA coordinator turned into a reauth prompt.
+    """
+    async with FakeTuya34Server() as server:
+        server.close_after_response = True
+        server.handlers[const.CMD_DP_QUERY] = _dp_query_handler({"1": True, "3": 26})
+        server.handlers[const.CMD_CONTROL_NEW] = _control_new_handler()
+        client = SilverlineClient(
+            host="127.0.0.1",
+            port=server.port,
+            device_id=DEVICE_ID,
+            local_key=KEY,
+            protocol_version="3.4",
+            request_timeout=2.0,
+        )
+        try:
+            for _round in range(5):
+                results = await asyncio.gather(
+                    *(
+                        client.get_status() if c == "poll" else client.set_dp(1, True)
+                        for c in calls
+                    ),
+                    return_exceptions=True,
+                )
+                failures = [r for r in results if isinstance(r, Exception)]
+                assert failures == [], f"{calls}: {failures!r}"
+        finally:
+            await client.disconnect()
+
+
+async def test_concurrent_connects_run_a_single_handshake() -> None:
+    """Concurrent ``connect()`` callers share one session instead of racing
+    two handshakes over the shared codec (issue #23)."""
+    async with FakeTuya34Server() as server:
+        client = SilverlineClient(
+            host="127.0.0.1",
+            port=server.port,
+            device_id=DEVICE_ID,
+            local_key=KEY,
+            protocol_version="3.4",
+            request_timeout=2.0,
+        )
+        try:
+            await asyncio.gather(client.connect(), client.connect(), client.connect())
+            assert client.connected
+            assert server.connections == 1
+        finally:
+            await client.disconnect()
+
+
 # ---------------------------------------------------------------------------
 # Auto-probe ordering, fallback, and pinned-version failure
 # ---------------------------------------------------------------------------

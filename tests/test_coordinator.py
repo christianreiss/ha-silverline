@@ -27,14 +27,49 @@ async def test_push_callback_updates_state(
     assert coordinator.data is new_state
 
 
+def _reauth_started(hass: HomeAssistant, domain: str) -> bool:
+    flows = hass.config_entries.flow.async_progress_by_handler(domain)
+    return any(flow["context"].get("source") == "reauth" for flow in flows)
+
+
+async def _poll(hass: HomeAssistant, step: int) -> None:
+    """Fire the poll timer once; ``step`` keeps each firing strictly later."""
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=60 * step))
+    await hass.async_block_till_done()
+
+
 async def test_invalid_auth_during_poll_marks_auth_failed(
     hass: HomeAssistant, mock_client_factory, init_integration
 ) -> None:
+    """A key that keeps being rejected after a good poll still reaches the
+    user — on the third consecutive rejection, not the first (issue #23)."""
     mock_client_factory.get_status = AsyncMock(side_effect=InvalidAuth("rotated"))
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=60))
-    await hass.async_block_till_done()
-    flows = hass.config_entries.flow.async_progress_by_handler(init_integration.domain)
-    assert any(flow["context"].get("source") == "reauth" for flow in flows)
+    coordinator = init_integration.runtime_data
+    for step in (1, 2):
+        await _poll(hass, step)
+        assert coordinator.last_update_success is False
+        assert not _reauth_started(hass, init_integration.domain)
+    await _poll(hass, 3)
+    assert _reauth_started(hass, init_integration.domain)
+
+
+async def test_isolated_invalid_auth_does_not_start_reauth(
+    hass: HomeAssistant, mock_client_factory, init_integration
+) -> None:
+    """Rejections broken up by a successful poll never add up to a reauth:
+    the success proves the key again and resets the count (issue #23)."""
+    good = mock_client_factory.get_status.return_value
+    coordinator = init_integration.runtime_data
+    step = 0
+    for _ in range(3):
+        for side_effect in (InvalidAuth("glitch"), InvalidAuth("glitch"), None):
+            step += 1
+            mock_client_factory.get_status = AsyncMock(
+                side_effect=side_effect, return_value=good
+            )
+            await _poll(hass, step)
+    assert coordinator.last_update_success is True
+    assert not _reauth_started(hass, init_integration.domain)
 
 
 async def test_cannot_connect_during_poll_keeps_entry_loaded(

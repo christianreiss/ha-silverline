@@ -247,7 +247,8 @@ async def handshake_34(
     (``probe=True``) it is swallowed to False so the caller can fall back —
     v3.3 shares the 55AA framing and would also fail to authenticate here,
     so an auth failure mid-probe cannot be assumed to mean "wrong key".
-    Any non-auth failure (wrong version, timeout, network) returns False.
+    Any non-auth failure (wrong version, timeout, network, or a RESP whose
+    trailer authenticated but whose body does not decrypt) returns False.
     """
     local_nonce = os.urandom(16)
     codec = codec_34
@@ -292,9 +293,12 @@ async def handshake_34(
     try:
         plaintext = aes_decrypt(raw, real_key)
     except (ProtocolError, ValueError):
-        if probe:
-            return False
-        raise InvalidAuth("v3.4 RESP decrypt failed — local_key likely wrong")
+        # The frame's keyed HMAC trailer already verified under the real key,
+        # so the key is proven; an undecryptable body is a malformed RESP, not
+        # a wrong key. Fail the handshake (CannotConnect) rather than prompting
+        # reauth (issue #23).
+        _LOGGER.debug("v3.4 RESP from %s authenticated but did not decrypt", host)
+        return False
     if len(plaintext) < 48:
         return False
     remote_nonce = plaintext[:16]

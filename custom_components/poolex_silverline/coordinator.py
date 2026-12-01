@@ -38,6 +38,12 @@ _LOGGER = logging.getLogger(__name__)
 
 type SilverlineConfigEntry = ConfigEntry[SilverlineCoordinator]
 
+#: Consecutive auth-rejected polls tolerated, once this run has proven the key
+#: with a successful poll, before the reauth flow starts (~90 s at the default
+#: 30 s interval). A key that worked a moment ago failing once is far likelier
+#: a transient handshake glitch than a rotation (issue #23).
+_AUTH_FAILURES_BEFORE_REAUTH = 3
+
 
 class SilverlineCoordinator(DataUpdateCoordinator[DeviceState]):
     """Coordinates polling and push updates from one heat pump."""
@@ -89,6 +95,9 @@ class SilverlineCoordinator(DataUpdateCoordinator[DeviceState]):
         self._energy_last_tick: datetime | None = None
         self._energy_last_power_w: float | None = None
         self._energy_max_gap = max_energy_gap(scan_interval)
+        # Reauth debounce — see _async_update_data.
+        self._key_proven = False
+        self._auth_failures = 0
 
     @property
     def profile(self) -> DeviceProfile | None:
@@ -163,6 +172,15 @@ class SilverlineCoordinator(DataUpdateCoordinator[DeviceState]):
         try:
             state = await self.client.get_status()
         except InvalidAuth as err:
+            # Until a poll has succeeded in this run, a rejection is reported
+            # at once — a mistyped or already-rotated key must prompt reauth
+            # straight away. After that, only a rejection that persists does.
+            self._auth_failures += 1
+            if self._key_proven and self._auth_failures < _AUTH_FAILURES_BEFORE_REAUTH:
+                raise UpdateFailed(
+                    f"auth rejected ({self._auth_failures}/"
+                    f"{_AUTH_FAILURES_BEFORE_REAUTH}), retrying: {err}"
+                ) from err
             raise ConfigEntryAuthFailed(err) from err
         except CannotConnect as err:
             raise UpdateFailed(f"poll failed: {err}") from err
@@ -172,6 +190,8 @@ class SilverlineCoordinator(DataUpdateCoordinator[DeviceState]):
             # other reason — surface as UpdateFailed so HA keeps the entry
             # loaded and retries on the next tick.
             raise UpdateFailed(f"poll rejected: {err}") from err
+        self._key_proven = True
+        self._auth_failures = 0
         # The DataUpdateCoordinator base assigns the return value to
         # self.data directly without going through async_set_updated_data,
         # so the poll path needs to invoke the side effects itself.

@@ -13,6 +13,16 @@
 - The local key is regenerated whenever the device is re-paired in Smart
   Life. Re-fetch it from the Tuya IoT Platform after any Smart Life touch.
 
+**"Authentication expired" repair card**
+- Once the key has worked in the current session, the integration asks for a
+  new one only after three auth-rejected polls in a row (about 90 seconds at
+  the default 30-second interval). A single rejection followed by a good poll
+  is a transient glitch and only marks the entities unavailable for that poll.
+- If the card appears, the key was really rejected repeatedly: re-pairing in
+  Smart Life regenerates it (see above). Before 0.11.18, protocol 3.4 units
+  could show the card spuriously when a write and a poll overlapped (issue
+  #23). Update first if you are on an older release.
+
 **A diagnostic sensor I expected is missing**
 - Your firmware variant likely doesn't expose that DP, in which case
   the integration omits the entity on purpose (the alternative — a

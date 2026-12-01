@@ -140,6 +140,16 @@ class SilverlineClient:
         self._heartbeat_task: asyncio.Task[None] | None = None
         self._reconnect_task: asyncio.Task[None] | None = None
         self._send_lock = asyncio.Lock()
+        # Serialises connect(): every handshake runs on the shared, stateful
+        # v3.4/v3.5 codec (reset → real key → session key), so two concurrent
+        # handshakes would overwrite each other's key and fail the loser's RESP
+        # HMAC as a phantom InvalidAuth (issue #23).
+        self._connect_lock = asyncio.Lock()
+        # v3.4 only: one request at a time, from lazy connect to response. The
+        # device hangs up after each response, so every request opens its own
+        # session; overlapping them races the handshake (see above) or rides a
+        # socket the device is about to close.
+        self._v34_request_lock = asyncio.Lock()
 
         # seq -> (request cmd, future). The cmd is kept so v3.5 responses,
         # which do NOT echo our seqno, can be correlated by cmd (see
@@ -184,9 +194,19 @@ class SilverlineClient:
         return self._detected_version
 
     async def connect(self) -> None:
-        """Open the TCP connection, negotiate protocol version, start reader."""
+        """Open the TCP connection, negotiate protocol version, start reader.
+
+        Concurrent callers are serialised; a caller that waited while another
+        connected returns on the already-open socket.
+        """
         if self.connected:
             return
+        async with self._connect_lock:
+            if self.connected:
+                return
+            await self._connect_locked()
+
+    async def _connect_locked(self) -> None:
         self._closing = False
 
         # Reset the session-key codecs to the real key before each new
@@ -483,6 +503,12 @@ class SilverlineClient:
         self._state = self._state.merge(dps, layout=self._dp_layout)
 
     async def _request(self, cmd: int, body: dict[str, Any]) -> Frame:
+        if self._detected_version == "3.4":
+            async with self._v34_request_lock:
+                return await self._request_unlocked(cmd, body)
+        return await self._request_unlocked(cmd, body)
+
+    async def _request_unlocked(self, cmd: int, body: dict[str, Any]) -> Frame:
         if not self.connected:
             if self._detected_version == "3.4":
                 # v3.4 sockets are request-scoped: the device closes TCP after

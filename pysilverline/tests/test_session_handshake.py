@@ -19,7 +19,6 @@ from collections.abc import Callable
 import pytest
 
 from pysilverline import const, session
-from pysilverline.exceptions import InvalidAuth
 from pysilverline.protocol import Frame34Codec, Frame35Codec, aes_decrypt
 
 KEY = "0123456789abcdef"
@@ -207,16 +206,22 @@ async def test_v34_undecryptable_resp_probe_returns_false() -> None:
     assert ok is False
 
 
-async def test_v34_undecryptable_resp_required_raises_invalid_auth() -> None:
-    """The same undecryptable RESP with v3.4 *required* means wrong key → reauth."""
+async def test_v34_undecryptable_resp_required_returns_false() -> None:
+    """The same undecryptable RESP with v3.4 *required* still fails soft.
+
+    Its HMAC trailer verified under the real key, so the key is proven: a
+    malformed body must not be reported as a wrong key and prompt reauth
+    (issue #23). A genuinely wrong key fails the trailer instead — covered by
+    ``test_pinned_v34_wrong_key_raises_invalid_auth``.
+    """
     reader = asyncio.StreamReader()
     reader.feed_data(
         Frame34Codec(KEY)._build_frame(const.SESS_KEY_NEG_RESP, b"\x00" * 8)
     )
-    with pytest.raises(InvalidAuth):
-        await session.handshake_34(
-            reader, _Writer(), Frame34Codec(KEY), HOST, probe=False
-        )
+    ok = await session.handshake_34(
+        reader, _Writer(), Frame34Codec(KEY), HOST, probe=False
+    )
+    assert ok is False
 
 
 async def test_v34_short_resp_plaintext_returns_false() -> None:
