@@ -16,6 +16,7 @@ from .devices import LAYOUT_SILVERLINE_FI_150 as LAYOUT_SILVERLINE_FI_150
 from .devices import LAYOUT_SLP070 as LAYOUT_SLP070
 from .devices import LAYOUT_STANDARD as LAYOUT_STANDARD
 from .devices import LAYOUT_V34_WFZEIYN as LAYOUT_V34_WFZEIYN
+from .devices import LAYOUT_WATER_FUN as LAYOUT_WATER_FUN
 from .devices import DpLayout as DpLayout
 from .devices import layout_for_model as layout_for_model
 
@@ -29,5 +30,6 @@ __all__ = [
     "LAYOUT_SLP070",
     "LAYOUT_STANDARD",
     "LAYOUT_V34_WFZEIYN",
+    "LAYOUT_WATER_FUN",
     "layout_for_model",
 ]

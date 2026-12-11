@@ -246,6 +246,32 @@ SLP070_FAULT_BIT_CODES: Final = {
 }
 
 
+#: Symbolic bit names for DP 13 on the **Water Fun** 21 kW DC inverter pool heat
+#: pump (Tuya model id ``000002az28``, protocol v3.4, issue #24).
+#:
+#: Same five-DP schema as the classic Silverline, but the bitmap is not the
+#: classic one: a reporter read DP 13 == 256 (bit 8 alone) while the wired
+#: controller displayed **E25** and the unit had no water flow / an open flow
+#: switch (issue #24, 2026-12). That is the Full Inverter placement (see
+#: ``NANO_FI_FAULT_BIT_NAMES``), where the classic table prints "defrost
+#: sensor (P1)" for the same bit.
+#:
+#: Deliberately sparse, like the FI and Nano 5kW tables. The classic table's
+#: other bits are unconfirmed on this firmware and its bit 0 is also
+#: "water_flow", which would give this unit two water-flow bits. The same
+#: reporter saw bits 13 and 15 on the unit while it was off in cold water, with
+#: the panel showing "P 15" (not an E-code); nobody knows what those mean, so
+#: they stay undecoded and surface as ``bit13`` / ``bit15``.
+WATER_FUN_FAULT_BIT_NAMES: Final = {
+    8: "water_flow",
+}
+
+#: OEM service codes for ``WATER_FUN_FAULT_BIT_NAMES``: the panel printed E25.
+WATER_FUN_FAULT_BIT_CODES: Final = {
+    8: "E25",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class FaultTable:
     """One firmware family's fault-bitmap decode: bit -> name, bit -> OEM code.
@@ -287,4 +313,10 @@ NANO_FI_FAULT_TABLE: Final = FaultTable(
 #: (issue #21).
 SLP070_FAULT_TABLE: Final = FaultTable(
     names=SLP070_FAULT_BIT_NAMES, codes=SLP070_FAULT_BIT_CODES
+)
+
+#: Water Fun 21 kW DC inverter (model id ``000002az28``) — only bit 8 (water
+#: flow, E25) is decoded; hardware-confirmed in issue #24.
+WATER_FUN_FAULT_TABLE: Final = FaultTable(
+    names=WATER_FUN_FAULT_BIT_NAMES, codes=WATER_FUN_FAULT_BIT_CODES
 )

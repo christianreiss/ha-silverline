@@ -58,6 +58,7 @@ WiFi control board (issue #7).
 |---|---|---|---|---|---|---|
 | Poolex PC-SLP090N (Silverline FI 90; also sold as "PoolStar OPool Premium 90") | v3.3 | ✅ | ✅ | ❌ none (5-DP firmware) | ✅ | 🟢 live-verified |
 | Poolex Silverline FI 70 / PC-SLP070N | v3.3 | ✅ | ✅ | ❌ none (5-DP firmware) | ✅ (bit 6 undecoded — [why](https://github.com/christianreiss/ha-silverline/blob/main/docs/supported-devices.md#model-and-firmware-notes)) | 🟢 user-verified |
+| Water Fun 21 kW DC inverter | v3.4 | ✅ | ✅ | ❌ none (5-DP firmware) | ✅ (water flow, bit 8 / E25, only) | 🟢 user-verified |
 | Poolex Silverline FI 120 / 180 / 200 | v3.3 | ✅ | ✅ | ❓ firmware-dependent | ✅ | 🔵 inferred |
 | Poolex Silverline FI 120 (Full Inverter) | v3.5 | Heating reported; other modes unverified | Unverified | ✅ FI 150 DP map — select **Silverline FI 120 (Tuya v3.5 / Full Inverter)** | Full Inverter table (inherited) | 🟢 telemetry confirmed by reporter ([issue #22](https://github.com/christianreiss/ha-silverline/issues/22)) |
 | Poolex Silverline FI 150 | v3.5 | ✅ | ✅ | ✅ own DP map (IPM temperature, main EEV opening, AC voltage/current) — select the **Silverline FI 150** profile | ✅ | 🟢 DP map from a live load-transition test ([issue #20](https://github.com/christianreiss/ha-silverline/issues/20)) |

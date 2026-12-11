@@ -13,6 +13,7 @@ from pysilverline.devices import (
     MODEL_SILVERLINE_FI_120_V35,
     MODEL_SILVERLINE_FI_150,
     MODEL_SILVERLINE_V34,
+    MODEL_WATER_FUN,
 )
 
 DOMAIN: Final = "poolex_silverline"
@@ -94,6 +95,29 @@ DEVICE_PROFILES: Final[dict[str, DeviceProfile]] = {
         # (same firmware family) and are unverified on the FI 70 itself; the
         # unit's raw DP 2 range is 0-40 °C per its schema.
         display_name="Poolex Silverline FI 70 (PC-SLP070N)",
+        known_dps=frozenset({1, 2, 3, 4, 13}),  # confirmed on the reporter's unit
+        heat_temp_min=_STD_HEAT_MIN,
+        heat_temp_max=_STD_HEAT_MAX,
+        cool_temp_min=_STD_COOL_MIN,
+        cool_temp_max=_STD_COOL_MAX,
+        auto_temp_min=_STD_AUTO_MIN,
+        auto_temp_max=_STD_AUTO_MAX,
+    ),
+    MODEL_WATER_FUN: DeviceProfile(
+        # Water Fun 21 kW DC inverter, Tuya model id 000002az28, v3.4
+        # (issue #24). OEM sibling of the Silverline family with the same
+        # five-DP schema and standard DP-4 vocabulary (Heat/Cool/Auto/
+        # BoostHeat/SilentHeat/BoostCool/SilentCool), so no preset or auto
+        # overrides. known_dps is pinned to the confirmed five for the same
+        # first-poll latch race pc_slp070n guards against.
+        #
+        # What differs from the classic profile is only the fault bitmap — see
+        # WATER_FUN_FAULT_TABLE in pysilverline: bit 8 is water flow (E25) on
+        # this unit, not the classic "defrost sensor (P1)".
+        #
+        # Per-mode setpoint clamps are inherited from the PC-SLP090N sweep and
+        # are unverified on this unit; its raw DP 2 range is 0-40 °C.
+        display_name="Water Fun 21 kW DC inverter",
         known_dps=frozenset({1, 2, 3, 4, 13}),  # confirmed on the reporter's unit
         heat_temp_min=_STD_HEAT_MIN,
         heat_temp_max=_STD_HEAT_MAX,

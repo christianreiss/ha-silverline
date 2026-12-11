@@ -51,6 +51,7 @@ from pysilverline.devices import (
     MODEL_SILVERLINE_FI_120_V35,
     MODEL_SILVERLINE_FI_150,
     MODEL_SILVERLINE_V34,
+    MODEL_WATER_FUN,
 )
 
 from pysilverline import DeviceState
@@ -179,6 +180,18 @@ _FAULT_CODE_SLP070 = SilverlineSensorDescription(
     translation_key="fault_code",
     entity_category=EntityCategory.DIAGNOSTIC,
     value_fn=lambda d: _decode_fault(d.fault, names=tuya_const.SLP070_FAULT_BIT_NAMES),
+    dp_keys=("13",),
+)
+
+# Water Fun 21 kW DC inverter (issue #24): DP 13 with water flow on bit 8 (E25)
+# and nothing else decoded; every other bit surfaces as "bitN".
+_FAULT_CODE_WATER_FUN = SilverlineSensorDescription(
+    key="fault_code",
+    translation_key="fault_code",
+    entity_category=EntityCategory.DIAGNOSTIC,
+    value_fn=lambda d: _decode_fault(
+        d.fault, names=tuya_const.WATER_FUN_FAULT_BIT_NAMES
+    ),
     dp_keys=("13",),
 )
 
@@ -849,14 +862,21 @@ SLP070_SENSORS: tuple[SilverlineSensorDescription, ...] = tuple(
     for description in SENSORS
 )
 
+#: Diagnostic catalog for the Water Fun 21 kW DC inverter (issue #24): the
+#: legacy catalog with the fault-code sensor decoding this unit's own table.
+WATER_FUN_SENSORS: tuple[SilverlineSensorDescription, ...] = tuple(
+    _FAULT_CODE_WATER_FUN if description is _FAULT_CODE else description
+    for description in SENSORS
+)
+
 
 def descriptions_for_model(model_key: str) -> tuple[SilverlineSensorDescription, ...]:
     """Return the diagnostic sensor catalog for ``model_key``.
 
     The v3.4 wfzeiyn firmware, the Nano Fi 3kW, the Nano 5kW family and the
     Silverline FI 150 all renumber or omit DPs relative to the legacy layout,
-    so each gets a dedicated catalog. The FI 70 keeps the legacy numbering and
-    differs only in its fault-bit table. Every other model uses the legacy
+    so each gets a dedicated catalog. The FI 70 and the Water Fun keep the legacy numbering
+    and differ only in their fault-bit tables. Every other model uses the legacy
     catalog.
     """
     if model_key == MODEL_SILVERLINE_V34:
@@ -869,4 +889,6 @@ def descriptions_for_model(model_key: str) -> tuple[SilverlineSensorDescription,
         return FI_150_SENSORS
     if model_key == MODEL_PC_SLP070N:
         return SLP070_SENSORS
+    if model_key == MODEL_WATER_FUN:
+        return WATER_FUN_SENSORS
     return SENSORS

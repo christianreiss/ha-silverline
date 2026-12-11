@@ -17,6 +17,7 @@ from .pc_inv_120 import LAYOUT_PC_INV_120 as LAYOUT_PC_INV_120
 from .slp070 import LAYOUT_SLP070 as LAYOUT_SLP070
 from .standard import LAYOUT_STANDARD as LAYOUT_STANDARD
 from .v34_wfzeiyn import LAYOUT_V34_WFZEIYN as LAYOUT_V34_WFZEIYN
+from .water_fun import LAYOUT_WATER_FUN as LAYOUT_WATER_FUN
 
 #: Canonical model keys — the persisted ``CONF_MODEL`` values that map to a
 #: distinct layout. Defined here (the registry owns them) so the integration
@@ -29,6 +30,7 @@ MODEL_NANO_5KW: Final = "nano_5kw"
 MODEL_SILVERLINE_FI_120_V35: Final = "fi_120_v35"
 MODEL_SILVERLINE_FI_150: Final = "fi_150"
 MODEL_PC_SLP070N: Final = "pc_slp070n"
+MODEL_WATER_FUN: Final = "water_fun"
 
 #: Canonical model key -> layout. Keys are the persisted ``CONF_MODEL`` values.
 _REGISTRY: Final[dict[str, DpLayout]] = {
@@ -40,6 +42,7 @@ _REGISTRY: Final[dict[str, DpLayout]] = {
     MODEL_SILVERLINE_FI_120_V35: LAYOUT_SILVERLINE_FI_150,
     MODEL_SILVERLINE_FI_150: LAYOUT_SILVERLINE_FI_150,
     MODEL_PC_SLP070N: LAYOUT_SLP070,
+    MODEL_WATER_FUN: LAYOUT_WATER_FUN,
 }
 
 
@@ -71,6 +74,7 @@ LAYOUT_BY_NAME: dict[str, DpLayout] = {
     "fi_120_v35": LAYOUT_SILVERLINE_FI_150,
     "fi_150": LAYOUT_SILVERLINE_FI_150,
     "pc_slp070n": LAYOUT_SLP070,
+    "water_fun": LAYOUT_WATER_FUN,
 }
 
 
@@ -88,6 +92,7 @@ __all__ = [
     "LAYOUT_SLP070",
     "LAYOUT_STANDARD",
     "LAYOUT_V34_WFZEIYN",
+    "LAYOUT_WATER_FUN",
     "MODEL_NANO_5KW",
     "MODEL_NANO_FI_3KW",
     "MODEL_PC_INV_120",
@@ -96,6 +101,7 @@ __all__ = [
     "MODEL_SILVERLINE_FI_150",
     "MODEL_SILVERLINE_V34",
     "MODEL_STANDARD",
+    "MODEL_WATER_FUN",
     "DpLayout",
     "get_layout",
     "layout_for_model",

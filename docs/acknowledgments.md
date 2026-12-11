@@ -19,6 +19,10 @@ integration honest — huge thanks to the contributors who ran the tests:
   against the 090N profile, and supplied the DP 13 = 64 / panel-shows-Er10
   reading that stopped the classic bit table's "inlet sensor (P3)" label from
   being applied to this firmware (issue #21).
+- **[@sertanakar-tech](https://github.com/sertanakar-tech)** — reported the Water
+  Fun 21 kW DC inverter (Tuya model `000002az28`, v3.4), supplied the
+  `diagnose` DP map and the DP 13 = 256 / panel-shows-E25 reading that
+  established bit 8 as water flow on this firmware (issue #24).
 - **[@trothe](https://github.com/trothe)** — reported the minimal 5-DP JetLine
   Selection FI variant and the compressor-sensor false positive, with an `Er 03`
   no-flow cross-check (issue #6).

@@ -24,7 +24,7 @@ protocol version or an incomplete DP snapshot alone does not identify a layout.
   reporting 101–104 and 106–108).
 - **Fault binary sensors.** One per fault bit the firmware's fault table
   decodes. Classic DP 13 firmware gets all ten fault bits (nine on the FI 70,
-  which leaves bit 6 undecoded) — the five most common (water flow,
+  which leaves bit 6 undecoded; the Water Fun decodes only bit 8) — the five most common (water flow,
   antifreeze, high/low pressure, communication) enabled by default, the other
   five (inverter comms and the four temperature-sensor faults) disabled by
   default. Full Inverter firmware (Nano Fi, FI 150, FI 120 v3.5) decodes water
@@ -82,6 +82,15 @@ protocol version or an incomplete DP snapshot alone does not identify a layout.
   surfaces bit 6 as the raw `bit6` with no fault sensor and no Repair card.
   If you own an FI 70 and your manual says what Er10 means, please add it to
   issue #21 and it will be named.
+- **The Water Fun decodes only fault bit 8, as water flow.** On a Water Fun 21 kW
+  DC inverter (Tuya model `000002az28`, v3.4, issue #24) DP 13 read 256 (bit 8
+  alone) while the wired controller displayed **E25** — no water flow / flow
+  switch open — where the classic family's table labels bit 8 the defrost
+  sensor (P1). The **Water Fun 21 kW DC inverter** profile decodes bit 8 as
+  water flow (E25) and leaves every other bit as the raw `bitN`. The same unit,
+  off in cold water, also showed bits 13 and 15 with "P 15" on the panel; what
+  those mean is unknown, so they are deliberately not named. If your manual
+  says, please add it to issue #24.
 - **The "Compressor" binary sensor needs the actual-compressor-frequency DP
   (DP 108 on the standard layout).** It is the only authoritative compressor
   telemetry; on firmware that doesn't expose it — including the minimal 5-DP

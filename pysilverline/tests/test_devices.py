@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import fields
 
 from pysilverline.const import FAULT_BIT_NAMES, STANDARD_FAULT_TABLE
-from pysilverline.devices import LAYOUT_SLP070, get_layout
+from pysilverline.devices import LAYOUT_SLP070, LAYOUT_WATER_FUN, get_layout
 from pysilverline.layouts import (
     LAYOUT_BY_NAME,
     LAYOUT_NANO_5KW,
@@ -95,6 +95,30 @@ def test_slp070_fault_table_leaves_bit6_undecoded() -> None:
     assert dict(table.codes) == {
         bit: code for bit, code in STANDARD_FAULT_TABLE.codes.items() if bit != 6
     }
+
+
+def test_layout_for_model_water_fun_key() -> None:
+    assert layout_for_model("water_fun") is LAYOUT_WATER_FUN
+    assert LAYOUT_BY_NAME["water_fun"] is LAYOUT_WATER_FUN
+
+
+def test_water_fun_keeps_standard_dp_numbering() -> None:
+    """The Water Fun differs from the standard layout ONLY in its fault table."""
+    for f in fields(LAYOUT_STANDARD):
+        if f.name == "fault_table":
+            continue
+        assert getattr(LAYOUT_WATER_FUN, f.name) == getattr(LAYOUT_STANDARD, f.name), (
+            f.name
+        )
+
+
+def test_water_fun_fault_table_decodes_only_bit8_as_water_flow() -> None:
+    """Bit 8 is water flow / E25 (issue #24); nothing else is decoded."""
+    table = LAYOUT_WATER_FUN.fault_table
+    assert dict(table.names) == {8: "water_flow"}
+    assert dict(table.codes) == {8: "E25"}
+    # The classic table still calls bit 8 the defrost sensor — unchanged.
+    assert STANDARD_FAULT_TABLE.names[8] == "defrost_sensor"
 
 
 def test_v34_wfzeiyn_dp_mapping() -> None:
