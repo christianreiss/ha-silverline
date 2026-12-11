@@ -147,8 +147,8 @@ class SilverlineClient:
         self._connect_lock = asyncio.Lock()
         # v3.4 only: one request at a time, from lazy connect to response. The
         # device hangs up after each response, so every request opens its own
-        # session; overlapping them races the handshake (see above) or rides a
-        # socket the device is about to close.
+        # session and closes it once answered; overlapping them races the
+        # handshake (see above) or rides a socket the device is about to close.
         self._v34_request_lock = asyncio.Lock()
 
         # seq -> (request cmd, future). The cmd is kept so v3.5 responses,
@@ -329,8 +329,9 @@ class SilverlineClient:
         Invoked with ``False`` when the socket drops unexpectedly and with
         ``True`` when a later reconnect heals that drop. Connects that were
         never preceded by a delivered ``False`` — the initial ``connect()``
-        and the v3.4 lazy reconnect after a quiet request-scoped peer-close
-        — fire no event. Returns an unsubscribe function.
+        — fire no event. v3.4 sessions are request-scoped and always end
+        quietly, so a v3.4 client fires no events at all; a lost device shows
+        up as failing requests instead. Returns an unsubscribe function.
         """
         self._connection_listeners.append(callback)
 
@@ -505,8 +506,27 @@ class SilverlineClient:
     async def _request(self, cmd: int, body: dict[str, Any]) -> Frame:
         if self._detected_version == "3.4":
             async with self._v34_request_lock:
-                return await self._request_unlocked(cmd, body)
+                frame = await self._request_unlocked(cmd, body)
+                # The device hangs up after answering, but its FIN can trail
+                # the response by a few ms over a real network. End the session
+                # ourselves so the next request never rides the dying socket
+                # and fails with "connection lost" (issue #26). Only after a
+                # response: a timed-out read keeps its live socket, which
+                # get_status needs to tell a silent opcode from a dead pipe.
+                await self._end_v34_session()
+                return frame
         return await self._request_unlocked(cmd, body)
+
+    async def _end_v34_session(self) -> None:
+        """Quietly close the current v3.4 session (no listener events).
+
+        Waits for the read loop to finish so its teardown cannot clobber the
+        next request's session.
+        """
+        task = self._reader_task
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     async def _request_unlocked(self, cmd: int, body: dict[str, Any]) -> Frame:
         if not self.connected:
@@ -555,7 +575,7 @@ class SilverlineClient:
         Used from the read loop when we decide to bail out (oversize
         buffer, malformed frame); the disconnect path in the ``finally``
         block of ``_read_loop`` then notifies listeners and schedules a
-        reconnect.
+        reconnect (v3.3/v3.5) or tears down quietly (v3.4).
         """
         if self._writer is not None:
             close_writer_silent(self._writer)
@@ -565,7 +585,6 @@ class SilverlineClient:
         reader = self._reader
         if reader is None:
             return
-        peer_closed = False
         drop_connection = False
         try:
             while not self._closing:
@@ -576,7 +595,6 @@ class SilverlineClient:
                     break
                 if not chunk:
                     _LOGGER.debug("connection closed by peer")
-                    peer_closed = True
                     break
                 buf.extend(chunk)
                 if len(buf) > _MAX_READ_BUFFER:
@@ -623,18 +641,15 @@ class SilverlineClient:
                 if not fut.done():
                     fut.set_exception(CannotConnect("connection lost"))
             self._pending.clear()
-            if (
-                self._detected_version == "3.4"
-                and peer_closed
-                and not drop_connection
-                and not self._closing
-            ):
+            if self._detected_version == "3.4" and not self._closing:
                 # The v3.4 WBR3 pool firmware closes TCP after each response
                 # (request-scoped sockets, like TinyTuya's default v3.4 flow).
-                # Treat a clean peer-close as idle: tear the socket down quietly
-                # and let the next request reconnect lazily (see _request),
-                # instead of flapping the connection-lost listener and reconnect
-                # backoff — which would otherwise blip "unavailable" every poll.
+                # Treat any end of the session — clean FIN, RST, bad frame — as
+                # idle: tear the socket down quietly and let the next request
+                # reconnect lazily (see _request), instead of flapping the
+                # connection-lost listener and reconnect backoff, which would
+                # blip "unavailable" and add handshakes (issue #26). In-flight
+                # requests were already failed with CannotConnect above.
                 writer = self._writer
                 if writer is not None:
                     close_writer_silent(writer)

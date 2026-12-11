@@ -23,6 +23,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import socket
 import struct
 from typing import Any
 
@@ -98,6 +99,13 @@ class FakeTuya34Server:
         # When True, close the TCP connection right after sending the first data
         # response — mirrors the real v3.4 WBR3 firmware's request-scoped socket.
         self.close_after_response = False
+        # How the device hangs up: "fin" (clean close) or "rst" (SO_LINGER 0,
+        # an abortive close the client reads as ECONNRESET).
+        self.hangup = "fin"
+        # Seconds between the response and the hang-up. Over a real network
+        # the device's FIN can trail the response by a few ms; on loopback it
+        # otherwise arrives together with it.
+        self.hangup_delay = 0.0
         self._writer: asyncio.StreamWriter | None = None
 
     async def __aenter__(self) -> "FakeTuya34Server":
@@ -210,6 +218,15 @@ class FakeTuya34Server:
                                 await writer.drain()
                         if self.close_after_response:
                             # Real v3.4 firmware hangs up after each response.
+                            if self.hangup_delay:
+                                await asyncio.sleep(self.hangup_delay)
+                            if self.hangup == "rst":
+                                sock = writer.get_extra_info("socket")
+                                sock.setsockopt(
+                                    socket.SOL_SOCKET,
+                                    socket.SO_LINGER,
+                                    struct.pack("ii", 1, 0),
+                                )
                             return
         finally:
             writer.close()
@@ -425,7 +442,12 @@ async def test_v34_push_is_dispatched_to_listener(with_retcode: bool) -> None:
         client.add_listener(lambda state: seen.append(state))
         await client.connect()
         try:
-            await client.get_status()  # establishes session_key on the server
+            # Push on the connect() session. Not after a get_status: a v3.4
+            # request ends its session once answered (issue #26).
+            for _ in range(50):
+                if server.session_key is not None:
+                    break
+                await asyncio.sleep(0.02)
             await server.push(
                 const.CMD_STATUS,
                 {"dps": {"3": 31}},
@@ -441,16 +463,30 @@ async def test_v34_push_is_dispatched_to_listener(with_retcode: bool) -> None:
             await client.disconnect()
 
 
-async def test_v34_lazy_reconnect_after_idle_close() -> None:
+_HANGUPS = [
+    pytest.param("fin", 0.0, id="fin"),
+    # A short delay so the response is read before the reset arrives — an
+    # RST can otherwise discard it from the client's receive queue.
+    pytest.param("rst", 0.02, id="rst"),
+]
+
+
+@pytest.mark.parametrize(("hangup", "hangup_delay"), _HANGUPS)
+async def test_v34_lazy_reconnect_after_idle_close(
+    hangup: str, hangup_delay: float
+) -> None:
     """The v3.4 device closes TCP after each response; the client reconnects
     lazily on the next poll and re-handshakes, without flapping 'unavailable'.
 
-    Proves the request-scoped socket lifecycle: a clean peer-close is treated as
-    idle (no connection-lost notification), and the next get_status transparently
-    opens a fresh connection (connection count climbs each poll).
+    Proves the request-scoped socket lifecycle: a peer hang-up — clean FIN or
+    RST (issue #26) — is treated as idle (no connection-lost notification), and
+    the next get_status transparently opens a fresh connection (connection
+    count climbs each poll).
     """
     async with FakeTuya34Server() as server:
         server.close_after_response = True
+        server.hangup = hangup
+        server.hangup_delay = hangup_delay
         server.handlers[const.CMD_DP_QUERY] = _dp_query_handler({"1": True, "3": 26})
         lost: list[bool] = []
         client = SilverlineClient(
@@ -482,7 +518,10 @@ async def test_v34_lazy_reconnect_after_idle_close() -> None:
             await client.disconnect()
 
 
-async def test_v34_lazy_reconnect_emits_no_connection_events() -> None:
+@pytest.mark.parametrize(("hangup", "hangup_delay"), _HANGUPS)
+async def test_v34_lazy_reconnect_emits_no_connection_events(
+    hangup: str, hangup_delay: float
+) -> None:
     """Regression: the v3.4 per-poll lazy reconnect must fire no True notify.
 
     The quiet peer-close after each response never delivers a False, so the
@@ -493,6 +532,8 @@ async def test_v34_lazy_reconnect_emits_no_connection_events() -> None:
     """
     async with FakeTuya34Server() as server:
         server.close_after_response = True
+        server.hangup = hangup
+        server.hangup_delay = hangup_delay
         server.handlers[const.CMD_DP_QUERY] = _dp_query_handler({"1": True, "3": 26})
         events: list[bool] = []
         client = SilverlineClient(
@@ -569,6 +610,120 @@ async def test_v34_concurrent_requests_never_fake_invalid_auth(
                 )
                 failures = [r for r in results if isinstance(r, Exception)]
                 assert failures == [], f"{calls}: {failures!r}"
+        finally:
+            await client.disconnect()
+
+
+async def test_v34_reset_instead_of_response_stays_quiet() -> None:
+    """Issue #26: a v3.4 device that RSTs instead of answering fails that
+    request, but must not report the connection lost (entities unavailable)
+    nor start the backoff reconnect loop — the next request reconnects lazily.
+    """
+    answer = _dp_query_handler({"1": True, "3": 26})
+    calls = 0
+
+    def _first_unanswered(seq: int, body: dict[str, Any], session_key: bytes) -> Any:
+        nonlocal calls
+        calls += 1
+        return None if calls == 1 else answer(seq, body, session_key)
+
+    async with FakeTuya34Server() as server:
+        server.close_after_response = True
+        server.hangup = "rst"
+        server.handlers[const.CMD_DP_QUERY] = _first_unanswered
+        events: list[bool] = []
+        client = SilverlineClient(
+            host="127.0.0.1",
+            port=server.port,
+            device_id=DEVICE_ID,
+            local_key=KEY,
+            protocol_version="3.4",
+            request_timeout=2.0,
+        )
+        client.add_connection_listener(events.append)
+        try:
+            with pytest.raises(CannotConnect):
+                await client.get_status()
+            assert (await client.get_status()).temp_current == 26
+            assert events == []
+        finally:
+            await client.disconnect()
+
+
+async def test_v34_bad_frame_stays_quiet() -> None:
+    """Issue #26: a corrupt frame ends the v3.4 session quietly too — no
+    connection-lost event, and the next request reconnects lazily."""
+    async with FakeTuya34Server() as server:
+        server.handlers[const.CMD_DP_QUERY] = _dp_query_handler({"1": True, "3": 26})
+        events: list[bool] = []
+        client = SilverlineClient(
+            host="127.0.0.1",
+            port=server.port,
+            device_id=DEVICE_ID,
+            local_key=KEY,
+            protocol_version="3.4",
+            request_timeout=2.0,
+        )
+        client.add_connection_listener(events.append)
+        await client.connect()
+        try:
+            for _ in range(50):
+                if server.session_key is not None:
+                    break
+                await asyncio.sleep(0.02)
+            await server.push_malformed()
+            for _ in range(50):
+                if not client.connected:
+                    break
+                await asyncio.sleep(0.02)
+            assert not client.connected
+            assert (await client.get_status()).temp_current == 26
+            assert events == []
+        finally:
+            await client.disconnect()
+
+
+@pytest.mark.parametrize(
+    "calls",
+    [
+        pytest.param(("poll", "poll"), id="poll-poll"),
+        pytest.param(("poll", "write"), id="poll-write"),
+    ],
+)
+async def test_v34_concurrent_requests_survive_delayed_hangup(
+    calls: tuple[str, ...],
+) -> None:
+    """Issue #26: over a real network the device's FIN trails its response by
+    a few ms. A request queued behind another must not ride that dying socket
+    (and fail with "connection lost"): every v3.4 request gets a fresh session.
+    """
+    async with FakeTuya34Server() as server:
+        server.close_after_response = True
+        server.hangup_delay = 0.05
+        server.handlers[const.CMD_DP_QUERY] = _dp_query_handler({"1": True, "3": 26})
+        server.handlers[const.CMD_CONTROL_NEW] = _control_new_handler()
+        events: list[bool] = []
+        client = SilverlineClient(
+            host="127.0.0.1",
+            port=server.port,
+            device_id=DEVICE_ID,
+            local_key=KEY,
+            protocol_version="3.4",
+            request_timeout=2.0,
+        )
+        client.add_connection_listener(events.append)
+        try:
+            for _round in range(3):
+                results = await asyncio.gather(
+                    *(
+                        client.get_status() if c == "poll" else client.set_dp(1, True)
+                        for c in calls
+                    ),
+                    return_exceptions=True,
+                )
+                failures = [r for r in results if isinstance(r, Exception)]
+                assert failures == [], f"{calls}: {failures!r}"
+            assert events == []
         finally:
             await client.disconnect()
 

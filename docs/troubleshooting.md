@@ -64,6 +64,18 @@
   any model. Switch to Heat or Cool first, then set the preset again
   (switching to Auto resets it).
 
+**Device stops answering until power-cycled**
+- Symptoms: on protocol 3.4, `v3.4 handshake with <ip> failed` keeps
+  appearing in the log although the port is still open (`nc -vz <ip> 6668`
+  succeeds); on protocol 3.5, `DP_QUERY_NEW failed retcode=0x01000000` keeps
+  appearing.
+- Remedy: power-cycle the heat pump. Make sure it can reach the Tuya cloud
+  when it restarts: without a cloud session, readings can freeze or go
+  missing (issues #15 and #18, see [Known limitations](known-limitations.md)).
+- On protocol 3.4, each poll opens a new connection with its own handshake.
+  Raising the fallback polling interval (default 30 s, range 8–300 s, see
+  [Configuration](configuration.md)) reduces the number of handshakes.
+
 ## Reporting a problem
 
 `pysilverline` ships a diagnostic tool that gathers everything a maintainer
