@@ -818,3 +818,26 @@ async def test_pinned_v34_wrong_key_raises_invalid_auth() -> None:
         with pytest.raises(InvalidAuth):
             await client.connect()
         await client.disconnect()
+
+
+async def test_v34_incomplete_handshake_names_possible_causes() -> None:
+    """Issue #26: a device that accepts TCP but hangs up mid-handshake must
+    yield a message the user can act on. A wrong key can look exactly like a
+    wedged device or a busy one, so no single cause may be claimed."""
+    async with FakeTuya34Server() as server:
+        client = SilverlineClient(
+            host="127.0.0.1",
+            port=server.port,
+            device_id=DEVICE_ID,
+            # The fake cannot decode START under this key and hangs up.
+            local_key="fedcba9876543210",
+            protocol_version="3.4",
+            request_timeout=2.0,
+        )
+        with pytest.raises(CannotConnect) as excinfo:
+            await client.connect()
+        assert server.connections == 1
+        message = str(excinfo.value)
+        assert message.startswith("v3.4 handshake with 127.0.0.1 failed")
+        for cause in ("another local client", "local key", "power cycle"):
+            assert cause in message

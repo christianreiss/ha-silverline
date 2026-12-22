@@ -103,7 +103,16 @@ async def negotiate(
             if ok:
                 return reader, writer, codec, ver
             close_writer_silent(writer)
-            raise CannotConnect(f"v{ver} handshake with {host} failed")
+            # The TCP connect succeeded, but the cause is ambiguous from here (a
+            # device may also just hang up on a wrong key), so name the
+            # candidates instead of picking one. Home Assistant shows this text
+            # on the config entry while it retries setup (issue #26).
+            raise CannotConnect(
+                f"v{ver} handshake with {host} failed: the port is open but the "
+                "device did not complete the handshake. Possible causes: another "
+                "local client is connected, the local key or protocol version is "
+                "wrong, or the device needs a power cycle"
+            )
 
     # Blind auto-probe: try each handshake, then fall back to plain v3.3.
     for ver, codec, handshake in handshakes:

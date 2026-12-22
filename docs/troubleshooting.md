@@ -69,6 +69,9 @@
   appearing in the log although the port is still open (`nc -vz <ip> 6668`
   succeeds); on protocol 3.5, `DP_QUERY_NEW failed retcode=0x01000000` keeps
   appearing.
+- The handshake error alone does not prove this state. Another local client
+  holding the connection, or a wrong local key or protocol version, can look
+  the same. Rule those out first, especially if it never worked before.
 - Remedy: power-cycle the heat pump. Make sure it can reach the Tuya cloud
   when it restarts: without a cloud session, readings can freeze or go
   missing (issues #15 and #18, see [Known limitations](known-limitations.md)).
