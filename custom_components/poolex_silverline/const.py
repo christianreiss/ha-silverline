@@ -13,6 +13,7 @@ from pysilverline.devices import (
     MODEL_SILVERLINE_FI_120_V35,
     MODEL_SILVERLINE_FI_150,
     MODEL_SILVERLINE_V34,
+    MODEL_SPAWER_ICESPA_7KW,
     MODEL_WATER_FUN,
 )
 
@@ -444,6 +445,23 @@ DEVICE_PROFILES: Final[dict[str, DeviceProfile]] = {
         known_dps=frozenset({1, 2, 3, 4, 21}),
         preset_to_heat_dp={"none": "Heat"},
         preset_to_cool_dp={"none": "Cool"},
+    ),
+    MODEL_SPAWER_ICESPA_7KW: DeviceProfile(
+        # Poolex Spawer IceSpa 7 kW, protocol v3.5 (issue #27). Different DP
+        # numbering and x100 temperatures: see LAYOUT_SPAWER_ICESPA_7KW. Its
+        # mode vocabulary is unconfirmed (layout.mode is None), so this model
+        # gets power and setpoint control only: no climate, no selects.
+        #
+        # ASSUMPTION: 15-40 °C is the heating range and the 40 °C ceiling from
+        # Poolex's IceSpa 7 manual (section 4.4/4.5), not measured on the wire.
+        # The manual gives cooling 4-35 and auto 4-40, but the active mode
+        # cannot be read. DP 117/118 = 3200 may be limits; nothing confirms it.
+        #
+        # known_dps lists only DPs an entity reads.
+        display_name="Poolex Spawer IceSpa 7 kW",
+        known_dps=frozenset({1, 4, 16, 20, 23, 24, 25, 26}),
+        heat_temp_min=15,
+        heat_temp_max=40,
     ),
     "other": DeviceProfile(
         display_name="Other / Unknown",

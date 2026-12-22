@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -342,6 +343,14 @@ async def test_write_probe_skipped_without_setpoint_dp() -> None:
     probe = await diagnose._run_write_probe(client, DeviceState.from_dps({}))
     assert probe["result"] == "skipped"
     assert "nothing safe to write" in probe["detail"]
+
+
+async def test_write_probe_never_writes_a_mode_string_on_dp2() -> None:
+    """DP 2 is the mode on the Spawer IceSpa (issue #27), not a setpoint."""
+    client = MagicMock(set_multiple=AsyncMock())
+    probe = await diagnose._run_write_probe(client, DeviceState.from_dps({"2": "0"}))
+    assert probe["result"] == "skipped"
+    client.set_multiple.assert_not_awaited()
 
 
 async def test_write_probe_rejection_captures_retcode_error() -> None:

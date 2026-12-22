@@ -5,7 +5,12 @@ from __future__ import annotations
 from dataclasses import fields
 
 from pysilverline.const import FAULT_BIT_NAMES, STANDARD_FAULT_TABLE
-from pysilverline.devices import LAYOUT_SLP070, LAYOUT_WATER_FUN, get_layout
+from pysilverline.devices import (
+    LAYOUT_SLP070,
+    LAYOUT_SPAWER_ICESPA_7KW,
+    LAYOUT_WATER_FUN,
+    get_layout,
+)
 from pysilverline.layouts import (
     LAYOUT_BY_NAME,
     LAYOUT_NANO_5KW,
@@ -119,6 +124,19 @@ def test_water_fun_fault_table_decodes_only_bit8_as_water_flow() -> None:
     assert dict(table.codes) == {8: "E25"}
     # The classic table still calls bit 8 the defrost sensor — unchanged.
     assert STANDARD_FAULT_TABLE.names[8] == "defrost_sensor"
+
+
+def test_layout_for_model_spawer_icespa_key() -> None:
+    assert layout_for_model("spawer_icespa_7kw") is LAYOUT_SPAWER_ICESPA_7KW
+    assert LAYOUT_BY_NAME["spawer_icespa_7kw"] is LAYOUT_SPAWER_ICESPA_7KW
+
+
+def test_encode_temp_set_scales_per_layout() -> None:
+    """Hundredths on the IceSpa (issue #27), whole °C everywhere else."""
+    assert LAYOUT_SPAWER_ICESPA_7KW.encode_temp_set(16) == 1600
+    # 32.3 * 100 is 3229.99... in binary floating point: must round, not cut.
+    assert LAYOUT_SPAWER_ICESPA_7KW.encode_temp_set(32.3) == 3230
+    assert LAYOUT_STANDARD.encode_temp_set(28) == 28
 
 
 def test_v34_wfzeiyn_dp_mapping() -> None:

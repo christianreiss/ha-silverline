@@ -14,22 +14,22 @@ class DeviceState:
     """Snapshot of all known DPs at a point in time. Missing DPs are None."""
 
     power: bool | None = None
-    temp_set: int | None = None
-    # float because some OEM firmware reports DP 3 in tenths of a degree (scaled
-    # by the layout's temp_current_divisor → e.g. 27.7); whole-°C firmware keeps
-    # an int here (divisor 1, no division applied). See DpLayout.
+    # Temperatures are float because some OEM firmware reports tenths or
+    # hundredths of a degree (scaled by the layout's divisors → e.g. 27.7);
+    # whole-°C firmware keeps an int (divisor 1, no division). See DpLayout.
+    temp_set: float | None = None
     temp_current: float | None = None
     mode: str | None = None
     fault: int | None = None
-    suction_temp: int | None = None
-    ambient_temp: int | None = None
-    pool_temp: int | None = None
-    discharge_temp: int | None = None
-    inlet_temp: int | None = None
-    outlet_temp: int | None = None
-    outdoor_coil_temp: int | None = None
-    indoor_coil_temp: int | None = None
-    ipm_temp: int | None = None
+    suction_temp: float | None = None
+    ambient_temp: float | None = None
+    pool_temp: float | None = None
+    discharge_temp: float | None = None
+    inlet_temp: float | None = None
+    outlet_temp: float | None = None
+    outdoor_coil_temp: float | None = None
+    indoor_coil_temp: float | None = None
+    ipm_temp: float | None = None
     target_frequency: int | None = None
     actual_frequency: int | None = None
     eev_steps: int | None = None
@@ -37,8 +37,8 @@ class DeviceState:
     aux_valve_opening: int | None = None
     water_pump: bool | None = None
     water_pump_rpm: int | None = None
-    condensing_temp: int | None = None
-    evaporating_temp: int | None = None
+    condensing_temp: float | None = None
+    evaporating_temp: float | None = None
     superheat: int | None = None
     compressor_load: int | None = None
     total_hours: int | None = None
@@ -146,19 +146,22 @@ class DeviceState:
             value = dps.get(str(dp))
             return value if isinstance(value, str) else None
 
-        def _temp_current() -> float | None:
-            # DP 3 carries the current water temperature. Most firmware reports
-            # whole °C, but some OEM siblings (e.g. PC-INV-120V2, issue #5) send
-            # tenths of a degree; the per-firmware divisor scales those down.
-            # Divisor 1 leaves the value an int so unaffected devices and their
-            # diagnostic dumps are byte-for-byte unchanged.
-            raw = _int(const.DP_TEMP_CURRENT)
-            if raw is None or layout.temp_current_divisor == 1:
-                return raw
-            return raw / layout.temp_current_divisor
+        # Without a confirmed °C unit the scaled integers are ambiguous, and a
+        # setpoint written back in the wrong unit reaches real hardware.
+        celsius = layout.temp_unit is None or dps.get(str(layout.temp_unit)) == "c"
+
+        def _temp(dp: int | None, divisor: int) -> float | None:
+            # Most firmware reports whole °C, some OEM siblings tenths (issue
+            # #5) or hundredths (issue #27). Divisor 1 leaves the value an int
+            # so unaffected devices and their diagnostic dumps are byte-for-byte
+            # unchanged.
+            raw = _int(dp)
+            if raw is None or not celsius:
+                return None
+            return raw if divisor == 1 else raw / divisor
 
         def _ac_current() -> float | None:
-            # Same shape as _temp_current: some firmware reports tenths of an
+            # Same shape as _temp: some firmware reports tenths of an
             # amp, some whole amps, and the raw integer cannot distinguish
             # them. Divisor 1 keeps the value an int.
             raw = _int(layout.ac_current)
@@ -168,19 +171,21 @@ class DeviceState:
 
         return cls(
             power=_bool(const.DP_POWER),
-            temp_set=_int(const.DP_TEMP_SET),
-            temp_current=_temp_current(),
-            mode=_str(const.DP_MODE),
+            temp_set=_temp(layout.temp_set, layout.temp_set_divisor),
+            temp_current=_temp(layout.temp_current, layout.temp_current_divisor),
+            mode=_str(layout.mode),
             fault=_int(layout.fault),
-            suction_temp=_int(layout.suction_temp),
-            ambient_temp=_int(layout.ambient_temp),
-            pool_temp=_int(layout.pool_temp),
-            discharge_temp=_int(layout.discharge_temp),
-            inlet_temp=_int(layout.inlet_temp),
-            outlet_temp=_int(layout.outlet_temp),
-            outdoor_coil_temp=_int(layout.outdoor_coil_temp),
-            indoor_coil_temp=_int(layout.indoor_coil_temp),
-            ipm_temp=_int(layout.ipm_temp),
+            suction_temp=_temp(layout.suction_temp, layout.probe_temp_divisor),
+            ambient_temp=_temp(layout.ambient_temp, layout.probe_temp_divisor),
+            pool_temp=_temp(layout.pool_temp, layout.probe_temp_divisor),
+            discharge_temp=_temp(layout.discharge_temp, layout.probe_temp_divisor),
+            inlet_temp=_temp(layout.inlet_temp, layout.probe_temp_divisor),
+            outlet_temp=_temp(layout.outlet_temp, layout.probe_temp_divisor),
+            outdoor_coil_temp=_temp(
+                layout.outdoor_coil_temp, layout.probe_temp_divisor
+            ),
+            indoor_coil_temp=_temp(layout.indoor_coil_temp, layout.probe_temp_divisor),
+            ipm_temp=_temp(layout.ipm_temp, layout.probe_temp_divisor),
             target_frequency=_int(layout.target_frequency),
             actual_frequency=_int(layout.actual_frequency),
             eev_steps=_int(layout.eev_steps),
@@ -188,8 +193,8 @@ class DeviceState:
             aux_valve_opening=_int(layout.aux_valve_opening),
             water_pump=_pump(layout.water_pump),
             water_pump_rpm=_pump_rpm(layout.water_pump),
-            condensing_temp=_int(layout.condensing_temp),
-            evaporating_temp=_int(layout.evaporating_temp),
+            condensing_temp=_temp(layout.condensing_temp, layout.probe_temp_divisor),
+            evaporating_temp=_temp(layout.evaporating_temp, layout.probe_temp_divisor),
             superheat=_int(layout.superheat),
             compressor_load=_int(layout.compressor_load),
             total_hours=_int(layout.total_hours),

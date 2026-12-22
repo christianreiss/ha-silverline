@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from pysilverline import DeviceState
+from pysilverline import const as tuya_const
 
 from .coordinator import SilverlineConfigEntry, SilverlineCoordinator
 from .entity import SilverlineEntity
@@ -145,8 +146,8 @@ BINARY_SENSORS: tuple[SilverlineBinarySensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.defrosting,
         # Nano Fi 3kW/5kW (issue #19) and the Silverline FI 150 (issue #20)
-        # map DP 115; every other layout leaves ``defrosting`` unset, so
-        # dp_keys alone is a safe gate.
+        # map DP 115; every other layout leaves ``defrosting`` unset. The raw
+        # gate holds for Silverline-family numbering only, see _is_supported.
         dp_keys=("115",),
     ),
 )
@@ -163,21 +164,27 @@ async def async_setup_entry(
     # sensor's gate resolves through the model's layout — a raw "108" gate
     # would match LAYOUT_V34_WFZEIYN's indoor_coil_temp and register a demand
     # indicator as telemetry (see the description's comment).
-    freq_dp = coordinator.client.dp_layout.actual_frequency
-
-    pump_dp = coordinator.client.dp_layout.water_pump
+    layout = coordinator.client.dp_layout
+    freq_dp = layout.actual_frequency
+    pump_dp = layout.water_pump
 
     def _is_supported(description: SilverlineBinarySensorDescription) -> bool:
         if description.key == "compressor_running":
             return freq_dp is not None and str(freq_dp) in supported
         if description.key == "water_pump":
             return pump_dp is not None and str(pump_dp) in supported
+        if (
+            description.key == "defrosting"
+            and layout.temp_set != tuya_const.DP_TEMP_SET
+        ):
+            # Not Silverline-family numbering: the Spawer IceSpa sends an
+            # undecoded DP 115 of its own (issue #27).
+            return False
         return set(description.dp_keys) <= supported
 
     # One fault-bit entity per bit this firmware's own table names. The table
     # travels with the layout because the fault DP number does not identify it
     # — see _fault_binary_sensor.
-    layout = coordinator.client.dp_layout
     fault_descriptions: tuple[SilverlineBinarySensorDescription, ...] = ()
     if layout.fault is not None:
         fault_descriptions = tuple(

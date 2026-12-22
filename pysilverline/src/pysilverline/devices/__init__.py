@@ -15,6 +15,7 @@ from .nano_5kw import LAYOUT_NANO_5KW as LAYOUT_NANO_5KW
 from .nano_fi import LAYOUT_NANO_FI_3KW as LAYOUT_NANO_FI_3KW
 from .pc_inv_120 import LAYOUT_PC_INV_120 as LAYOUT_PC_INV_120
 from .slp070 import LAYOUT_SLP070 as LAYOUT_SLP070
+from .spawer_icespa import LAYOUT_SPAWER_ICESPA_7KW as LAYOUT_SPAWER_ICESPA_7KW
 from .standard import LAYOUT_STANDARD as LAYOUT_STANDARD
 from .v34_wfzeiyn import LAYOUT_V34_WFZEIYN as LAYOUT_V34_WFZEIYN
 from .water_fun import LAYOUT_WATER_FUN as LAYOUT_WATER_FUN
@@ -31,6 +32,7 @@ MODEL_SILVERLINE_FI_120_V35: Final = "fi_120_v35"
 MODEL_SILVERLINE_FI_150: Final = "fi_150"
 MODEL_PC_SLP070N: Final = "pc_slp070n"
 MODEL_WATER_FUN: Final = "water_fun"
+MODEL_SPAWER_ICESPA_7KW: Final = "spawer_icespa_7kw"
 
 #: Canonical model key -> layout. Keys are the persisted ``CONF_MODEL`` values.
 _REGISTRY: Final[dict[str, DpLayout]] = {
@@ -43,6 +45,7 @@ _REGISTRY: Final[dict[str, DpLayout]] = {
     MODEL_SILVERLINE_FI_150: LAYOUT_SILVERLINE_FI_150,
     MODEL_PC_SLP070N: LAYOUT_SLP070,
     MODEL_WATER_FUN: LAYOUT_WATER_FUN,
+    MODEL_SPAWER_ICESPA_7KW: LAYOUT_SPAWER_ICESPA_7KW,
 }
 
 
@@ -75,6 +78,7 @@ LAYOUT_BY_NAME: dict[str, DpLayout] = {
     "fi_150": LAYOUT_SILVERLINE_FI_150,
     "pc_slp070n": LAYOUT_SLP070,
     "water_fun": LAYOUT_WATER_FUN,
+    "spawer_icespa_7kw": LAYOUT_SPAWER_ICESPA_7KW,
 }
 
 
@@ -90,6 +94,7 @@ __all__ = [
     "LAYOUT_PC_INV_120",
     "LAYOUT_SILVERLINE_FI_150",
     "LAYOUT_SLP070",
+    "LAYOUT_SPAWER_ICESPA_7KW",
     "LAYOUT_STANDARD",
     "LAYOUT_V34_WFZEIYN",
     "LAYOUT_WATER_FUN",
@@ -100,6 +105,7 @@ __all__ = [
     "MODEL_SILVERLINE_FI_120_V35",
     "MODEL_SILVERLINE_FI_150",
     "MODEL_SILVERLINE_V34",
+    "MODEL_SPAWER_ICESPA_7KW",
     "MODEL_STANDARD",
     "MODEL_WATER_FUN",
     "DpLayout",

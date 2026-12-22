@@ -91,6 +91,26 @@ protocol version or an incomplete DP snapshot alone does not identify a layout.
   off in cold water, also showed bits 13 and 15 with "P 15" on the panel; what
   those mean is unknown, so they are deliberately not named. If your manual
   says, please add it to issue #24.
+- **The Spawer IceSpa 7 kW has its own DP map and, for now, no mode control.**
+  On this v3.5 firmware (issue #27) DP 2 is the mode, DP 3 a child lock and
+  DP 4 the target temperature, and temperatures are hundredths of a degree.
+  Always select the **Poolex Spawer IceSpa 7 kW** profile: under **Other /
+  Unknown** the target temperature would be written to the mode DP.
+  - Available: power switch, target temperature, and the pool water, ambient,
+    inlet, outlet and coil temperatures. Compressor load is disabled by default
+    and has no unit, because only the value 0 has been seen.
+  - Missing on purpose: the `climate` entity and the preset and operating-mode
+    selects. DP 2 read `"0"`, and which mode that is, or which other values
+    exist, is unknown. Change the mode on the unit or in the app. Fault sensors
+    are missing because the fault DP is unknown.
+  - DPs 7, 33 and 101–128 are not decoded; they appear only in the diagnostics
+    download. The child lock (DP 3) and unit (DP 6) have no entity.
+  - The 15–40 °C target range in 1 °C steps is an assumption taken from the
+    heating range in the [IceSpa 7 manual](https://aquafamily.ua/media/custom_css/manuals/instructions/202501_Manual_IceSpa7_Multi_EN_UA_PL_DE.pdf)
+    (section 4.5), which also lists 4–35 °C for cooling and 4–40 °C for
+    automatic. It has not been tested against the device.
+  - Keep the unit in °C: temperatures and the target are `unavailable` unless
+    DP 6 reads `c`.
 - **The "Compressor" binary sensor needs the actual-compressor-frequency DP
   (DP 108 on the standard layout).** It is the only authoritative compressor
   telemetry; on firmware that doesn't expose it — including the minimal 5-DP

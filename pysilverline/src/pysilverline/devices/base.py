@@ -8,7 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..const import STANDARD_FAULT_TABLE, FaultTable
+from ..const import (
+    DP_MODE,
+    DP_TEMP_CURRENT,
+    DP_TEMP_SET,
+    STANDARD_FAULT_TABLE,
+    FaultTable,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,8 +23,19 @@ class DpLayout:
 
     ``temp_current_divisor`` scales the core current-water-temperature DP (DP 3):
     most firmware reports whole °C (divisor 1), but some OEM siblings report
-    tenths of a degree (divisor 10, e.g. raw 277 = 27.7 °C). DP 2 (setpoint)
-    stays whole °C on every variant seen so far.
+    tenths of a degree (divisor 10, e.g. raw 277 = 27.7 °C). The setpoint
+    is whole °C on every variant except the Spawer IceSpa (issue #27).
+
+    ``temp_set``, ``temp_current`` and ``mode`` default to the DP numbers every
+    Silverline-family firmware shares. ``mode=None`` means the firmware's mode
+    vocabulary is unconfirmed: ``DeviceState.mode`` stays ``None`` and nothing
+    may offer mode control. ``temp_set_divisor`` scales the setpoint in both
+    directions (see :meth:`encode_temp_set`); ``probe_temp_divisor`` scales the
+    absolute probe temperatures.
+
+    ``temp_unit`` is the DP carrying the ``"c"``/``"f"`` display unit, set only
+    where the raw temperatures cannot be trusted without it. Unless it reads
+    ``"c"``, every scaled temperature decodes to ``None``.
 
     ``ac_current_divisor`` does the same for the AC line-current DP: the Tuya
     schema declares tenths of an amp for some variants, whole amps for others,
@@ -41,7 +58,13 @@ class DpLayout:
     for a module-level default table.
     """
 
+    temp_set: int = DP_TEMP_SET
+    temp_set_divisor: int = 1
+    temp_current: int = DP_TEMP_CURRENT
     temp_current_divisor: int = 1
+    mode: int | None = DP_MODE
+    temp_unit: int | None = None
+    probe_temp_divisor: int = 1
     outlet_temp: int | None = 106
     ambient_temp: int | None = 102
     pool_temp: int | None = 103
@@ -88,3 +111,7 @@ class DpLayout:
     defrost_temp: int | None = None
     max_temp_limit: int | None = None
     min_temp_limit: int | None = None
+
+    def encode_temp_set(self, celsius: float) -> int:
+        """Return the wire value of a °C setpoint for the ``temp_set`` DP."""
+        return round(celsius * self.temp_set_divisor)

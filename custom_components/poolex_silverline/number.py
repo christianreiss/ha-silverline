@@ -1,13 +1,17 @@
-"""Number platform: DP 2 (target temperature).
+"""Number platform: the target temperature (DP 2 on most firmware).
 
-The climate entity already owns DP 2 via its ``target_temperature``
+The climate entity already owns the setpoint via its ``target_temperature``
 attribute. This standalone entity is added on top so automations can
 adjust the setpoint with simple arithmetic (e.g. ``+ 1``) without having
 to call ``climate.set_temperature`` and reconstruct the rest of the
 service-call payload. Min/max track the same mode-aware ranges the
 climate entity exposes so the slider can't write out-of-range values.
 
-DP 2 is the only writable setpoint on any supported firmware. The Nano Fi
+The wire DP and its scaling come from the model's ``DpLayout``: the Spawer
+IceSpa (issue #27) has the setpoint on DP 4 in hundredths of a degree, and no
+climate entity, so this is its only setpoint control.
+
+This is the only writable setpoint on any supported firmware. The Nano Fi
 installer-menu block (DP 124-145, issue #19) briefly lived here as ten
 writable numbers on the strength of tuya-local's schema; hardware then
 showed the unit silently declines those writes and re-asserts its own
@@ -48,10 +52,6 @@ class SilverlineNumberDescription(NumberEntityDescription):
     """Number description that pulls a value from DeviceState."""
 
     value_fn: Callable[[DeviceState], float | None]
-    # See SilverlineSensorDescription.dp_keys — same firmware-capability gate.
-    # Every description here maps to exactly one DP; async_set_native_value
-    # writes to dp_keys[0].
-    dp_keys: tuple[str, ...]
 
 
 NUMBERS: tuple[SilverlineNumberDescription, ...] = (
@@ -62,7 +62,6 @@ NUMBERS: tuple[SilverlineNumberDescription, ...] = (
         native_step=1.0,
         mode=NumberMode.SLIDER,
         value_fn=lambda d: d.temp_set,
-        dp_keys=("2",),
     ),
 )
 
@@ -73,11 +72,10 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    supported = coordinator.supported_dps
+    if str(coordinator.client.dp_layout.temp_set) not in coordinator.supported_dps:
+        return
     async_add_entities(
-        SilverlineNumber(coordinator, description)
-        for description in NUMBERS
-        if set(description.dp_keys) <= supported
+        SilverlineNumber(coordinator, description) for description in NUMBERS
     )
 
 
@@ -137,9 +135,8 @@ class SilverlineNumber(SilverlineEntity, NumberEntity):
         return mode_temp_range(derive_hvac_mode(state), profile)
 
     async def async_set_native_value(self, value: float) -> None:
-        # Every description maps to exactly one DP (dp_keys[0]); values are
-        # integer on the wire on every model seen so far. HA's NumberEntity
-        # already enforces native_min_value/native_max_value before
-        # delegating here.
-        dp = int(self.entity_description.dp_keys[0])
-        await self._write_dps({dp: int(round(value))})
+        # HA's NumberEntity already enforces native_min_value/native_max_value
+        # before delegating here. Whole degrees only: no firmware has a
+        # confirmed finer step.
+        layout = self.coordinator.client.dp_layout
+        await self._write_dps({layout.temp_set: layout.encode_temp_set(round(value))})

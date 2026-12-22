@@ -51,6 +51,7 @@ from pysilverline.devices import (
     MODEL_SILVERLINE_FI_120_V35,
     MODEL_SILVERLINE_FI_150,
     MODEL_SILVERLINE_V34,
+    MODEL_SPAWER_ICESPA_7KW,
     MODEL_WATER_FUN,
 )
 
@@ -869,13 +870,31 @@ WATER_FUN_SENSORS: tuple[SilverlineSensorDescription, ...] = tuple(
     for description in SENSORS
 )
 
+#: Diagnostic catalog for the Poolex Spawer IceSpa 7 kW (issue #27): only the
+#: readings the reporter checked against the Tuya cloud. No runtime counter
+#: (it needs a decoded mode) and no fault code (the fault DP is unknown).
+#: Compressor load carries no unit: only 0 has been seen, so "%" is unproven.
+SPAWER_ICESPA_7KW_SENSORS: tuple[SilverlineSensorDescription, ...] = (
+    replace(_COIL_TEMPERATURE, dp_keys=("16",)),  # reads d.pool_temp
+    replace(_RETURN_TEMPERATURE, dp_keys=("23",)),  # reads d.ambient_temp
+    replace(_INLET_TEMPERATURE, dp_keys=("24",)),
+    replace(_OUTLET_TEMPERATURE, dp_keys=("25",)),
+    replace(_OUTDOOR_COIL_TEMPERATURE, dp_keys=("26",)),
+    replace(
+        _COMPRESSOR_LOAD,
+        dp_keys=("20",),
+        native_unit_of_measurement=None,
+        state_class=None,
+    ),
+)
+
 
 def descriptions_for_model(model_key: str) -> tuple[SilverlineSensorDescription, ...]:
     """Return the diagnostic sensor catalog for ``model_key``.
 
     The v3.4 wfzeiyn firmware, the Nano Fi 3kW, the Nano 5kW family and the
-    Silverline FI 150 all renumber or omit DPs relative to the legacy layout,
-    so each gets a dedicated catalog. The FI 70 and the Water Fun keep the legacy numbering
+    Silverline FI 150 and the Spawer IceSpa all renumber or omit DPs relative
+    to the legacy layout, so each gets a dedicated catalog. The FI 70 and the Water Fun keep the legacy numbering
     and differ only in their fault-bit tables. Every other model uses the legacy
     catalog.
     """
@@ -891,4 +910,6 @@ def descriptions_for_model(model_key: str) -> tuple[SilverlineSensorDescription,
         return SLP070_SENSORS
     if model_key == MODEL_WATER_FUN:
         return WATER_FUN_SENSORS
+    if model_key == MODEL_SPAWER_ICESPA_7KW:
+        return SPAWER_ICESPA_7KW_SENSORS
     return SENSORS

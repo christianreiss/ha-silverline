@@ -23,6 +23,9 @@ integration honest — huge thanks to the contributors who ran the tests:
   Fun 21 kW DC inverter (Tuya model `000002az28`, v3.4), supplied the
   `diagnose` DP map and the DP 13 = 256 / panel-shows-E25 reading that
   established bit 8 as water flow on this firmware (issue #24).
+- **[@SimBa1404](https://github.com/SimBa1404)** — reported the Poolex Spawer
+  IceSpa 7 kW and checked its DP map and ×100 temperature scaling against the
+  Tuya cloud (issue #27).
 - **[@trothe](https://github.com/trothe)** — reported the minimal 5-DP JetLine
   Selection FI variant and the compressor-sensor false positive, with an `Er 03`
   no-flow cross-check (issue #6).

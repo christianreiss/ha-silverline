@@ -73,6 +73,7 @@ WiFi control board (issue #7).
 | Poolex Nano Fi 3kW / 5kW (PC-NANO-B3N / B5N) | v3.5 | ✅ | ✅ | ✅ own DP map (own AC voltage/current sensors too) | ✅ | 🟢 live-verified |
 | Poolex F-Spa 7kW | auto | ✅ | ✅ | ✅ Nano Fi DP map — select the **Nano Fi 3kW / 5kW** profile (a community DP dump matches it DP-for-DP, [thread post 23](https://community.home-assistant.io/t/1011340/23); not yet run under this integration) | ✅ | 🔵 inferred |
 | Poolex Nano 5kW WiFi (also sold as "Spawler o'spa Flow 5kW", "Varpoolfaye Pool Mini") | v3.4 / v3.5 | ✅ | ❓ unconfirmed (falls back to plain heat/cool) | ❌ none (5-DP firmware) | ✅ (DP 21 water-flow bit only) | 🟢 live-verified |
+| Poolex Spawer IceSpa 7 kW | v3.5 | ⚠️ power and target temperature only (mode values unconfirmed, no `climate` entity) | ❌ | ✅ own DP map (water, ambient, inlet, outlet, coil temperatures) | ❌ (fault DP unknown) | 🟢 readings confirmed by reporter, control not yet tested ([issue #27](https://github.com/christianreiss/ha-silverline/issues/27)) |
 | Other Poolstar / Tuya WBR3 OEM | auto | ✅ | ✅ | live-detected | ✅ | ⚪ unknown |
 
 **Legend** — 🟢 live-verified (verified directly by me, or by a community
@@ -129,7 +130,8 @@ not listed, pick **Other / Unknown** — the integration then detects the
 supported sensors automatically from the device's first status report, read
 with the standard DP layout. Pick your listed model whenever there is one:
 models with their own DP map (Nano Fi, FI 150, FI 120 v3.5, the v3.4
-Silverline) get mislabelled sensors under **Other / Unknown**.
+Silverline, the Spawer IceSpa) get mislabelled sensors under **Other /
+Unknown**, and on the Spawer IceSpa the controls would write to the wrong DPs.
 
 ## Configuration
 

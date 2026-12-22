@@ -46,7 +46,7 @@ pool heat pump this is usually what you want — Heat is for warming the
 pool (typically 26–30 °C), Cool is for chilling it during a heat wave
 (typically 18–24 °C), and Auto holds a band in the middle. The setpoint
 slider also adapts its min/max to the active mode (Heat 15–40 °C, Cool
-8–28 °C, Auto 8–40 °C). If you change mode and target in one HA service
+8–28 °C, Auto 8–40 °C; the Spawer IceSpa always uses 15–40 °C). If you change mode and target in one HA service
 call (`climate.set_temperature` with both `hvac_mode` and `temperature`),
 the mode change is applied first so your target lands under the new mode.
 Home Assistant still checks the target against the *current* mode's range

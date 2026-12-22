@@ -184,10 +184,11 @@ async def _run_write_probe(
     probe: dict[str, Any] = {"dp": const.DP_TEMP_SET}
     value = state.raw.get(str(const.DP_TEMP_SET))
     probe["value_before"] = value
-    if value is None:
+    # On the Spawer IceSpa (issue #27) DP 2 is a mode string, not a setpoint.
+    if isinstance(value, bool) or not isinstance(value, int):
         probe["result"] = "skipped"
         probe["detail"] = (
-            "device does not expose DP 2 (setpoint); nothing safe to write"
+            "device does not expose a numeric DP 2 (setpoint); nothing safe to write"
         )
         return probe
     try:

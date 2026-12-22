@@ -55,7 +55,12 @@ async def async_setup_entry(
     entry: SilverlineConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    async_add_entities([SilverlineClimate(entry.runtime_data)])
+    coordinator = entry.runtime_data
+    if coordinator.client.dp_layout.mode is None:
+        # Mode vocabulary unconfirmed (Spawer IceSpa, issue #27): a climate
+        # entity would have to guess the mode it shows and writes.
+        return
+    async_add_entities([SilverlineClimate(coordinator)])
 
 
 class SilverlineClimate(SilverlineEntity, ClimateEntity, RestoreEntity):

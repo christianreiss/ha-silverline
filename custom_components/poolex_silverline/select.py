@@ -71,6 +71,8 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
+    if coordinator.client.dp_layout.mode is None:
+        return  # mode vocabulary unconfirmed, see climate.async_setup_entry
     supported = coordinator.supported_dps
     entities: list[SilverlineEntity] = []
     # Both selects require DPs 1 (power) and 4 (mode enum). preset_mode
