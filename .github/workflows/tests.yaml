@@ -47,8 +47,11 @@ jobs:
           # 2026.5.3 vs list[AliasEntry] in 2026.5.4). Bumping this pin
           # requires regenerating tests/snapshots/test_sensor.ambr against
           # the new HA via `pytest --snapshot-update`.
+          # habluetooth is what HA 2026.5.4's own constraints pin; the plugin
+          # leaves it open, and 10.x dropped an API its fixtures patch.
           pip install pytest pytest-asyncio pytest-cov pytest-timeout \
-            pytest-homeassistant-custom-component==0.13.333 syrupy
+            pytest-homeassistant-custom-component==0.13.333 syrupy \
+            habluetooth==6.1.0
       - name: Run integration tests with coverage
         run: |
           pytest tests/ \
