@@ -69,7 +69,7 @@ WiFi control board (issue #7).
 | Steinbach Silent Mini | v3.4 | ✅ (DP 4 uses `Heating`/`Cooling`) | ⚠️ boost/silent fall back to the plain mode string (unconfirmed on this firmware) | ⚠️ partial (DP 101–104, 106–108) | ❌ (no DP 13 reported by the verified unit) | 🟢 user-verified (both directions, [issue #10](https://github.com/christianreiss/ha-silverline/issues/10)) |
 | Phalén Calidi XP | v3.3 / v3.5 | ✅ | ✅ | ✅ full | ✅ | 🔵 inferred |
 | Nulite | v3.3 / v3.5 | ✅ | ✅ | ✅ full | ✅ | 🔵 inferred |
-| Poolex Silverline (Tuya v3.4 firmware) | v3.4 | ✅ | ✅ | ✅ full (own DP map) | ✅ | 🟢 live-verified |
+| Poolex Silverline (Tuya v3.4 firmware), incl. Silverline Top 9 | v3.4 | ✅ | ✅ | ✅ full (own DP map) | ✅ | 🟢 live-verified |
 | Poolex Nano Fi 3kW / 5kW (PC-NANO-B3N / B5N) | v3.5 | ✅ | ✅ | ✅ own DP map (own AC voltage/current sensors too) | ✅ | 🟢 live-verified |
 | Poolex F-Spa 7kW | auto | ✅ | ✅ | ✅ Nano Fi DP map — select the **Nano Fi 3kW / 5kW** profile (a community DP dump matches it DP-for-DP, [thread post 23](https://community.home-assistant.io/t/1011340/23); not yet run under this integration) | ✅ | 🔵 inferred |
 | Poolex Nano 5kW WiFi (also sold as "Spawler o'spa Flow 5kW", "Varpoolfaye Pool Mini") | v3.4 / v3.5 | ✅ | ❓ unconfirmed (falls back to plain heat/cool) | ❌ none (5-DP firmware) | ✅ (DP 21 water-flow bit only) | 🟢 live-verified |

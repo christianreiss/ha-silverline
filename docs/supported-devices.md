@@ -14,6 +14,15 @@ The **FI 120 V2 / PC-INV-120V2** profile is a separate firmware with different
 DP numbering, mode strings and temperature scaling. Selection is explicit:
 protocol version or an incomplete DP snapshot alone does not identify a layout.
 
+For a **Poolex Silverline Top 9** (v3.4, productKey `wfzeiyn1ed3axxde`), choose
+**Poolex Silverline (Tuya v3.4 / wfzeiyn1ed3axxde)**. The Top 9 hardware
+reports come from Andre Gross's
+[Top 9 fork](https://github.com/cococheaf/ha-poolex-heatpump), and their fixes
+were ported back into this profile. The DP 121 (current) scale has not been
+checked against a clamp meter, so treat the derived power and energy values
+with care. Other Silverline Top sizes have not been tested; the same profile is
+only a likely match if they run the same v3.4 firmware.
+
 ## Sensors by firmware
 
 - **Diagnostic sensors.** Up to 30 firmware-dependent diagnostic sensors (15
