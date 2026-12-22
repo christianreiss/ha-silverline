@@ -1,5 +1,37 @@
 # Troubleshooting
 
+## Local key: pump paired with the Poolex app
+
+We know of no documented way to read the local key from the Poolex app or from
+the LAN (`tinytuya scan` shows IP, device ID and protocol version, not the key).
+A Tuya IoT project links
+[Smart Life](https://developer.tuya.com/en/docs/iot/link-devices?id=Ka471nu1sfmkl)
+or [Tuya Smart](https://github.com/jasonacox/tinytuya#setup-wizard---getting-local-keys)
+accounts, not the Poolex app, so the route is to move the pump to Smart Life.
+One owner of a 2026 Silverline Pro FI 70 (v3.5) got a key that way
+([issue #17](https://github.com/christianreiss/ha-silverline/issues/17)); it has
+not been confirmed on every model.
+
+Re-pairing resets the local key, and the pump should be expected to disappear
+from the Poolex app. Going back to the Poolex app changes the key again, so stay
+on Smart Life afterwards.
+
+1. Remove the pump in the Poolex app, put its WiFi into pairing mode (see your
+   manual) and add it in Smart Life (2.4 GHz WiFi). Use a real account, not a
+   guest account.
+2. In your [Tuya IoT](https://iot.tuya.com) cloud project, choose the data center
+   of your Smart Life account's region, subscribe `IoT Core` and `Authorization`,
+   then use **Devices → Link App Account** and scan the QR code with Smart Life.
+3. Run `python -m tinytuya wizard` with the same region. It lists the local key.
+
+`Error 1106: permission deny` means the project is not allowed to access what was
+asked for. Check that the pump appears under the project's **Devices** tab, that
+the data center matches, and that the API subscriptions are active (the
+[`IoT Core` trial expires](https://github.com/jasonacox/tinytuya#setup-wizard---getting-local-keys)
+and has to be extended).
+
+## Setup errors and symptoms
+
 **"cannot_connect" during setup**
 - Verify the IP is reachable: `nc -vz <host> 6668`.
 - Ensure the device is not already connected to the Smart Life app on the

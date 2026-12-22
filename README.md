@@ -111,7 +111,7 @@ You need four pieces of information:
 | Host / IP | The heat pump's address on your LAN | Router DHCP leases, `nmap`, or `python -m tinytuya scan` |
 | Port | TCP port (default 6668) | Always 6668 unless you changed it |
 | Device ID | The 22-character Tuya device ID | Tuya IoT Platform → "Cloud" → "Devices", or `tinytuya wizard` |
-| Local key | The 16-character device-specific encryption key | Same place — re-issued whenever the device is re-paired in Smart Life |
+| Local key | The 16-character device-specific encryption key | Same place — re-issued whenever the device is re-paired in Smart Life. Paired with the Poolex app? [Read this first](https://github.com/christianreiss/ha-silverline/blob/main/docs/troubleshooting.md#local-key-pump-paired-with-the-poolex-app) |
 
 Then in HA: **Settings → Devices & Services → "Add integration" → search for
 "Poolex Silverline"** and fill in the form.
